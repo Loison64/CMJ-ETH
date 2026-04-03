@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CMJ de Eth</title>
+
+<style>
+body { font-family: Arial; margin:0; background:#f4f6f8; }
+header { background:#2c3e50; color:white; padding:20px; text-align:center; }
+header img { width:80px; display:block; margin:0 auto 10px; }
+nav { background:#34495e; padding:10px; text-align:center; }
+nav a { color:white; margin:10px; text-decoration:none; }
+section { padding:20px; }
+input { width:100%; padding:10px; margin:5px 0; }
+button { padding:10px; background:#27ae60; color:white; border:none; margin-top:5px; cursor:pointer; border-radius:5px; }
+.event { background:white; border-radius:10px; padding:15px; margin:15px 0; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+.event img { width:100%; max-width:300px; display:block; margin-top:10px; border-radius:8px; }
+#adminPanel { display:none; border:2px solid #ccc; padding:10px; background:white; }
+.small { font-size: 12px; color: gray; }
+</style>
+</head>
+
+<body>
+
+<header>
+<img src="image.png" alt="Logo ville">
+<h1>CMJ de Eth</h1>
+<p>Conseil Municipal des Jeunes</p>
+</header>
+
+<nav>
+<a href="#events">Événements</a>
+<a href="#admin">Admin</a>
+</nav>
+
+<section id="events">
+<h2>Événements</h2>
+<div id="eventsList"></div>
+</section>
+
+<section id="admin">
+<h2>Admin</h2>
+<button onclick="toggleAdmin()">Admin</button>
+
+<div id="adminPanel">
+<h3>Ajouter événement</h3>
+<input type="text" id="eventTitle" placeholder="Titre">
+<input type="date" id="eventDate">
+<input type="time" id="eventTime">
+<input type="text" id="eventPlace" placeholder="Lieu">
+<input type="number" id="eventMax" placeholder="Nombre de places">
+<input type="file" id="eventImage">
+<button onclick="addEvent()">Ajouter</button>
+
+<h3>Inscriptions</h3>
+<div id="inscriptions"></div>
+</div>
+</section>
+
+<script>
+let events = JSON.parse(localStorage.getItem("events")) || [];
+let inscriptions = JSON.parse(localStorage.getItem("inscriptions")) || {};
+
+function toggleAdmin(){
+  const code = prompt("Code secret :");
+  if(code === "1234"){
+    adminPanel.style.display = adminPanel.style.display === "none" ? "block" : "none";
+    displayInscriptions();
+  } else alert("Code incorrect");
+}
+
+function addEvent(){
+  const id = Date.now();
+  const file = eventImage.files[0];
+
+  let eventData = {
+    id,
+    title: eventTitle.value,
+    date: eventDate.value,
+    time: eventTime.value,
+    place: eventPlace.value,
+    max: parseInt(eventMax.value) || 0,
+    image: null
+  };
+
+  if(file){
+    const reader = new FileReader();
+    reader.onload = e => {
+      eventData.image = e.target.result;
+      events.push(eventData);
+      saveEvents();
+    }
+    reader.readAsDataURL(file);
+  } else {
+    events.push(eventData);
+    saveEvents();
+  }
+
+  document.querySelectorAll("#adminPanel input").forEach(i=>i.value="");
+}
+
+function saveEvents(){
+  localStorage.setItem("events", JSON.stringify(events));
+  displayEvents();
+}
+
+function displayEvents(){
+  eventsList.innerHTML = "";
+
+  events.forEach(e => {
+    const list = inscriptions[e.id] || [];
+    const count = list.length;
+    const full = e.max && count >= e.max;
+
+    let html = `<div class='event'>
+      <strong>${e.title}</strong>
+      <div class='small'>📅 ${e.date} ⏰ ${e.time}</div>
+      <div class='small'>📍 ${e.place}</div>
+      <div class='small'>${count}/${e.max || "∞"} inscrits</div>`;
+
+    if(e.image) html += `<img src='${e.image}'>`;
+
+    if(!full){
+      html += `
+      <input type='text' placeholder='Nom' id='name-${e.id}'>
+      <input type='email' placeholder='Email' id='email-${e.id}'>
+      <button onclick='register(${e.id})'>S'inscrire</button>`;
+    } else {
+      html += `<div style='color:red'>Complet</div>`;
+    }
+
+    html += `</div>`;
+    eventsList.innerHTML += html;
+  });
+}
+
+function register(eventId){
+  const name = document.getElementById(`name-${eventId}`).value;
+  const email = document.getElementById(`email-${eventId}`).value;
+
+  if(!name || !email) return alert("Nom + Email requis");
+
+  if(!inscriptions[eventId]) inscriptions[eventId] = [];
+
+  if(inscriptions[eventId].some(p => p.email === email))
+    return alert("Déjà inscrit");
+
+  inscriptions[eventId].push({name,email});
+  localStorage.setItem("inscriptions", JSON.stringify(inscriptions));
+
+  displayEvents();
+}
+
+function deleteInscription(eventId,index){
+  inscriptions[eventId].splice(index,1);
+  localStorage.setItem("inscriptions", JSON.stringify(inscriptions));
+  displayInscriptions();
+  displayEvents();
+}
+
+function displayInscriptions(){
+  inscriptionsDiv.innerHTML = "";
+
+  events.forEach(e=>{
+    let html = `<div class='event'><strong>${e.title}</strong><ul>`;
+
+    (inscriptions[e.id]||[]).forEach((p,i)=>{
+      html += `<li>${p.name} (${p.email}) 
+      <button onclick='deleteInscription(${e.id},${i})'>❌</button></li>`;
+    });
+
+    html += "</ul></div>";
+    inscriptionsDiv.innerHTML += html;
+  });
+}
+
+const inscriptionsDiv = document.getElementById("inscriptions");
+
+displayEvents();
+</script>
+
+</body>
+</html>
